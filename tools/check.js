@@ -3,7 +3,8 @@
 // document, so the page never boots) and checks the book: every lesson
 // has its nine parts, every calculator reproduces the numbers its worked
 // example quotes (and a chosen list of the figures the prose quotes from it
-// elsewhere, the second cases), every lesson's figure draws from its calculator's
+// elsewhere, the second cases; and some of the numbers no calculator
+// produces, to their own arithmetic), every lesson's figure draws from its calculator's
 // defaults with a caption in words, every card and glossary entry points
 // at a lesson, and the repository never uses the name of the framework
 // the case replaced. Cross-references are counted only where the prose
@@ -223,6 +224,22 @@ if (BOOK) {
       ["shift of the mean from the top one per cent", Math.round(mean(sharp) - mean(sharp.slice(0, sharp.length - top))), 39],
     ];
     tail.forEach(([what, got, want]) => { if (got !== want) fail(`Lesson P says Reference Set 2's ${what} is about ${want}; the csv gives ${got}`); });
+    // The rates four more fallbacks quote, each read out of the exercise's own words so that neither the prose nor the csv can move alone
+    const rate = (s) => s.filter(kept).length / s.length, focal = (r) => parseFloat(r[idx("focal_mm")]);
+    const bySharp = rows.filter(r => isFinite(parseFloat(r[idx("sharpness")]))).sort((a, b) => a[idx("sharpness")] - b[idx("sharpness")]);
+    const deciles = Array.from({ length: 10 }, (_, i) => rate(bySharp.slice(Math.floor(i * bySharp.length / 10), Math.floor((i + 1) * bySharp.length / 10))));
+    const quoted = [
+      // lesson, the exercise's words with the number in brackets, what it is, the csv's figure, tolerance
+      ["E", /keep rate of about ([\d.]+)/, "the keep rate", rate(rows), 0.00005],
+      ["I", /about one frame in (\d+) between 50 and 150 mm/, "frames to a keeper between 50 and 150 mm", 1 / rate(rows.filter(r => focal(r) >= 50 && focal(r) <= 150)), 30],
+      ["I", /about one in (\d+) beyond 300 mm/, "frames to a keeper beyond 300 mm", 1 / rate(rows.filter(r => focal(r) > 300)), 0.51],
+      ["J", /an average of (\d+) frames per outing/, "the mean frames per outing", rows.length / outings.size, 0.5],
+      ["M", /between about ([\d.]+) and [\d.]+ with no trend/, "the lowest keep rate in a sharpness decile", Math.min(...deciles), 0.00005],
+      ["M", /between about [\d.]+ and ([\d.]+) with no trend/, "the highest keep rate in a sharpness decile", Math.max(...deciles), 0.00005],
+    ];
+    quoted.forEach(([id, re, what, got, tol]) => { const m = LESSONS.find(l => l.id === id).exercise.match(re);
+      if (!m) fail(`Lesson ${id}'s exercise no longer quotes ${what}; update the pattern in tools/check.js with the prose`);
+      else if (Math.abs(got - Number(m[1])) > tol) fail(`Lesson ${id}'s exercise gives ${what} as ${m[1]}; the csv gives ${got.toFixed(got < 1 ? 5 : 1)}`); });
   }
 }
 // ---- Reference Set 3 -------------------------------------------------
@@ -413,6 +430,91 @@ if (BOOK) {
       if (fmt(got, d) !== want) fail(`Lesson ${id}'s ${where} says ${phrase} for ${what}; the calculator gives ${fmt(got, d + 2)} ${stated(over)}`);
     } else if (Math.abs(got - means) > tol) fail(`Lesson ${id}'s ${where} says "${phrase}" for ${what}; the calculator gives ${fmt(got, 4)} ${stated(over)}`);
   });
+}
+
+// ---- the numbers no calculator produces ------------------------------
+// The two sections above hold the prose to the calculators. A few numbers
+// have no calculator behind them: Lesson H's Simpson table, the columns of a
+// table whose rows are typed into a calculator as its defaults, and the
+// panels of a figure that use an example's fixed numbers rather than the
+// calculator's. Until 26 December 2026 those were read by hand, and one had
+// been wrong on the page since 28 September: the consistency pass moved
+// Lesson D's barred frames from 20 a month to 40 in the example and in both
+// captions, and the picture between them still drew 20 and 0.6. Each is held
+// here to its own arithmetic, to its own lesson's calculator defaults, or to
+// its own lesson's prose. Nothing here compares one lesson with another:
+// whether Reference Set 1 has one truth across the lessons is a separate
+// matter, and CLAUDE.md records where it stands.
+if (BOOK) {
+  const { LESSONS, fmt } = BOOK;
+  const lesson = (id) => LESSONS.find(x => x.id === id);
+  const num = (s) => Number(String(s).replace(/−/g, "-").replace(/,/g, ""));
+  const places = (s) => (String(s).split(".")[1] || "").length;
+  const defaults = (l) => Object.fromEntries(l.calc.inputs.map(x => [x[0], x[2]]));
+  // the rows of the table in a lesson's example that opens with this header, down to the first line that is not a row
+  const under = (id, head) => { const lines = lesson(id).example.split("\n"), cells = (x) => x.split("|").slice(1, -1).map(c => c.trim());
+    const at = lines.findIndex(x => x.startsWith("|") && cells(x).join("|") === head.join("|"));
+    if (at < 0) { fail(`Lesson ${id}'s example has lost the table headed ${head.filter(Boolean).join(", ")}; update tools/check.js with the prose`); return []; }
+    const rows = []; for (let i = at + 1; i < lines.length && lines[i].startsWith("|"); i++) rows.push(cells(lines[i]));
+    return rows; };
+
+  // Lesson H's Simpson table: every cell divides, the pooled cells are the strata added up, and the ranking does reverse
+  const cell = (s) => { const m = /^(\d+)\/(\d+) = ([\d.]+)$/.exec(s); if (!m) { fail(`Lesson H's Simpson table has a cell that is not a count over a count and its rate: ${s}`); return { k: NaN, n: NaN }; }
+    if (fmt(m[1] / m[2], places(m[3])) !== m[3]) fail(`Lesson H's Simpson table says ${s}; it is ${fmt(m[1] / m[2], 4)}`);
+    return { k: +m[1], n: +m[2] }; };
+  const simpson = Object.fromEntries(under("H", ["", "Safari", "Home ground", "Pooled"]).map(r => [r[0], r.slice(1).map(cell)]));
+  const read = (r) => r && r.every(c => c.n > 0); // a cell that did not parse has been reported above, and says nothing about the sums
+  for (const id of ["A", "B"]) { const r = simpson[id]; if (!r) { fail(`Lesson H's Simpson table has no row ${id}`); continue; }
+    if (read(r) && (r[0].k + r[1].k !== r[2].k || r[0].n + r[1].n !== r[2].n)) fail(`Lesson H's Simpson table: row ${id}'s pooled cell is not its two strata added up`); }
+  if (read(simpson.A) && read(simpson.B)) { const better = simpson.A.map((a, i) => simpson.B[i].k / simpson.B[i].n - a.k / a.n);
+    if (!(better[0] > 0 && better[1] > 0 && better[2] < 0)) fail("Lesson H's Simpson table no longer reverses: B should lead in both strata and trail pooled"); }
+
+  // the tables whose rows are a calculator's defaults: the counts are the inputs, and the last column is their ratio
+  const counted = [["H", ["Class", "True rows", "Recovered", "Recall"], ["Folder", "Keeper", "Near miss", "Barred"]],
+    ["M", ["Stated confidence", "Rows", "Correct", "Observed accuracy"], ["0.1", "0.3", "0.5", "0.7", "0.9"]]];
+  counted.forEach(([id, head, names]) => { const d = defaults(lesson(id)), rows = under(id, head);
+    if (rows.length && rows.map(r => r[0]).join() !== names.join()) fail(`Lesson ${id}'s table no longer lists ${names.join(", ")} in that order`);
+    else rows.forEach((r, i) => { const n = d[`n${i + 1}`], k = d[`k${i + 1}`];
+      if (num(r[1]) !== n || num(r[2]) !== k) fail(`Lesson ${id}'s table has ${r[2]} of ${r[1]} for ${r[0]}; its calculator starts from ${k} of ${n}`);
+      if (fmt(num(r[2]) / num(r[1]), places(r[3])) !== r[3]) fail(`Lesson ${id}'s table says ${r[3]} for ${r[0]}; ${r[2]} of ${r[1]} is ${fmt(num(r[2]) / num(r[1]), 4)}`); }); });
+
+  // Lesson G's twelve outings: the last column is the calculator's list, and A minus B to the rounding of a third printed to two decimals
+  { const rows = under("G", ["Outing", "A", "B", "d = A − B"]), diffs = String(defaults(lesson("G")).diffs).split(",").map(Number);
+    if (rows.length !== diffs.length) fail(`Lesson G's table has ${rows.length} outings and its calculator ${diffs.length} differences`);
+    else rows.forEach((r, i) => {
+      if (num(r[3]) !== diffs[i]) fail(`Lesson G's table says d = ${r[3]} for outing ${r[0]}; its calculator starts from ${diffs[i]}`);
+      if (Math.abs(num(r[1]) - num(r[2]) - num(r[3])) > 0.0101) fail(`Lesson G's table says ${r[1]} − ${r[2]} = ${r[3]} for outing ${r[0]}`); });
+    const WORDS = ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+    const zeros = diffs.filter(x => x === 0).length, m = /(\w+) of the (\w+) differences are zero/.exec(lesson("G").example);
+    if (!m) fail("Lesson G's example no longer says how many of its differences are zero; update the pattern in tools/check.js with the prose");
+    else if (m[1] !== WORDS[zeros] || m[2] !== WORDS[diffs.length]) fail(`Lesson G's example says ${m[1]} of the ${m[2]} differences are zero; its calculator's list has ${zeros} of ${diffs.length}`); }
+
+  // Lesson D's second row, the barred class: the example's volume and product, and the figure that draws them
+  { const l = lesson("D"), d = defaults(l), r = l.calc.compute(d);
+    const m = /at about (\d+) barred frames a month \((\d+)% of the ([\d,]*\d)[^)]*\), is ([\d.]+) more barred frames a month/.exec(l.example);
+    if (!m) fail("Lesson D's example no longer states the barred volume and its product; update the pattern in tools/check.js with the prose");
+    else {
+      if (num(m[3]) !== d.vol || Math.round(num(m[2]) / 100 * d.vol) !== num(m[1])) fail(`Lesson D's example says ${m[1]} barred frames a month is ${m[2]}% of ${m[3]}; its calculator starts from ${d.vol} rows a month`);
+      if (fmt(r.abs * num(m[1]), 1) !== m[4]) fail(`Lesson D's example says ${m[4]} more barred frames a month; ${fmt(r.abs, 3)} of ${m[1]} is ${fmt(r.abs * num(m[1]), 2)}`);
+      const box = l.figure.draw(d, r).rows[1].boxes[1];
+      if (box.text !== `${m[4]} barred frames` || box.sub !== `× ${m[1]} barred a month`) fail(`Lesson D's figure draws "${box.text}, ${box.sub}" where its example says ${m[4]} from ${m[1]} a month`);
+      if (!l.figure.caption.includes(`the example's ${m[1]} barred frames a month`)) fail(`Lesson D's figure caption no longer names the example's ${m[1]} barred frames a month`); } }
+
+  // Lesson N's two mosaics: the shares and rates the example states, and the overall line they average to
+  { const l = lesson("N"), d = defaults(l), specs = l.figure.draw(d, l.calc.compute(d));
+    const m = /macro frames were (\d+)% of the week against (\d+)% at baseline, and the Keeper rate within macro \(([\d.]+)\) and within the rest \(([\d.]+)\)/.exec(l.example);
+    if (!m) fail("Lesson N's example no longer states the macro shares and rates; update the pattern in tools/check.js with the prose");
+    else [["baseline", m[2], d.p0], ["this month's", m[1], d.k / d.n]].forEach(([which, share, overall], i) => { const { bars, ylines } = specs[i], w = num(share) / 100;
+      const drawn = [bars[0].width, bars[1].width, bars[0].value, bars[1].value], said = [w, 1 - w, num(m[3]), num(m[4])];
+      if (drawn.some((x, j) => Math.abs(x - said[j]) > 1e-9) || !bars[0].sub.startsWith(`${share}%`) || !bars[1].sub.startsWith(`${100 - num(share)}%`)) fail(`Lesson N's ${which} mosaic does not draw the shares and rates its example states`);
+      const line = fmt(w * num(m[3]) + (1 - w) * num(m[4]), 2);
+      if (line !== fmt(overall, 2) || line !== fmt(ylines[0].y, 2) || ylines[0].label !== `overall ${line}`) fail(`Lesson N's ${which} mosaic averages to ${line}; it draws "${ylines[0].label}" and the calculator starts from ${fmt(overall, 3)}`); }); }
+
+  // Lesson L's "about N more paired frames": what brings the lower bound up to δ gain, the standard error shrinking with the root of the count from Reference Set 1's 500
+  { const l = lesson("L"), d = defaults(l), m = /about (\d+) more paired frames would settle it/.exec(l.example);
+    const more = 500 * (d.se * 1.645 / (d.d - d.dGain)) ** 2 - 500;
+    if (!m) fail("Lesson L's example no longer says how many more paired frames would settle it; update the pattern in tools/check.js with the prose");
+    else if (Math.abs(more - num(m[1])) > 15) fail(`Lesson L's example says about ${m[1]} more paired frames; the lower bound reaches δ gain after ${fmt(more, 0)}`); }
 }
 
 // ---- every calculator answers at the edges of its own inputs --------
