@@ -197,8 +197,19 @@ says it has none):
   example's contrast case, a pitfall's slice, a diagnostic's answer, an
   exam's reason, the cases a calculator's note invites), at the defaults
   or at the inputs the prose states, is held to the calculator —
-  `tools/check.js`, *the second cases*. A number on neither list, or one
-  no calculator produces, has no check.
+  `tools/check.js`, *the second cases*.
+- Some of the numbers no calculator produces are held to their own
+  arithmetic, to their lesson's calculator defaults or to their lesson's
+  prose: Lesson H's Simpson table and its reversal; Lesson G's table of
+  outings, Lesson H's per-class table and Lesson M's calibration table; the
+  barred row of Lesson D's figure and the two mosaics of Lesson N's, which
+  draw an example's fixed numbers; and how many more frames Lesson L's
+  example says would settle it — `tools/check.js`, *the numbers no
+  calculator produces*. Five figures the words-first pages give in words
+  are held to their calculators, *plain words on the gentle pages*. Any
+  other number in a lesson has no check unless a line below names one, and
+  nothing checks that the lessons agree with one another about Reference
+  Set 1.
 - Every calculator comes back within ten seconds under Node at each
   input's minimum and maximum, and with every input at either end —
   `tools/check.js`, *every calculator answers at the edges of its own
@@ -207,8 +218,13 @@ says it has none):
   or over another) has no check; it was read by hand on 7 November 2026,
   and `CLAUDE.md` records what was found.
 - Every exercise offers a way through without an evaluation of your own,
-  and the Reference Set 2 and 3 figures the exercises and the case quote
-  match the csv files — `tools/check.js`, *exercises* and *Reference Set 3*.
+  and a chosen list of the Reference Set 2 and 3 figures the exercises and
+  the case quote is counted from the csv files — `tools/check.js`,
+  *exercises* and *Reference Set 3*. Six of them are read out of the
+  exercises' own words; the rest are written in the check beside the count,
+  so a slip in the prose alone would pass. Lesson J's correlation for
+  Reference Set 2, and the design effect and effective size that follow
+  from it, depend on the estimator chosen and are not on the list.
 - Ten rules, cards and glossary entries that point at lessons, a reading
   list that points at real lessons — `tools/check.js`, *rules, cards,
   glossary, session*.
