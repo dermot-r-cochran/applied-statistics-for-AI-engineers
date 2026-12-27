@@ -148,11 +148,16 @@ rest on **Reference Set 3**, which has a predictor; the other ten on
 **Reference Set 2**; Lesson L on the lesson's own numbers, since no
 dataset here carries a release decision. Each also ends with how long it takes, in
 italics, because a one-paragraph task and an afternoon's task otherwise
-look identical on the page. `tools/check.js` requires both, and counts every
-Reference Set 2 and Reference Set 3 figure the fallbacks quote against its
-csv, since a number in the prose is checked against what produces it. For
-Reference Set 3 that covers the whole confusion matrix and the paired
-table, so flipping one label's verdict fails five checks at once.
+look identical on the page. `tools/check.js` requires both, and counts
+from the csv files a chosen list of the Reference Set 2 and Reference Set 3
+figures the fallbacks quote, since a number in the prose should answer to
+what produces it. For Reference Set 3 that covers the whole confusion matrix
+and the paired table, so flipping one label's verdict fails five checks at
+once. Six of the Reference Set 2 figures are read out of the exercises' own
+words; the rest of the list is written in the check beside the count, so a
+slip in the prose alone would pass. Figures that depend on the estimator
+chosen (Lesson J's correlation for Reference Set 2, and the design effect and
+effective size that follow from it) are not on the list.
 
 **Every calculator reproduces its worked example.** A lesson's `calc`
 declares `inputs` (key, label, default, min, max, step — or `null`s for a
@@ -178,8 +183,11 @@ table of such figures: lesson, part, the inputs the prose states, the
 phrase, and the output it must equal, to its printed decimals or, for a
 phrase that rounds in words, within a tolerance. It is a chosen list like
 the words-first pins above it, not a sweep. A new second case in the prose
-gets a row; a number no calculator produces (Lesson H's Simpson table,
-for one) stays outside it and is checked by hand.
+gets a row; a number no calculator produces stays outside it. Since 26
+December 2026 some of those (Lesson H's Simpson table, for one) are held to
+their own arithmetic, to their lesson's calculator defaults or to their
+lesson's prose by `tools/check.js`, *the numbers no calculator produces*;
+the README lists which. Any other has no check unless the README names one.
 
 The read that built the table recomputed every such figure and found the
 calculators right throughout and four statements in the prose wrong, all
